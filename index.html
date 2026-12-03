@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>16p11.2 Data Availability</title>
+<style>
+
+  :root {
+    color-scheme: light;
+    --surface-1: #fcfcfb;
+    --surface-2: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6;
+    --series-1-tint: #eaf2fc;
+    --series-1-tint-strong: #cde2fb;
+    --series-2: #eb6834;
+    --series-2-tint: #fdece4;
+    --series-2-tint-strong: #fbd7c4;
+    --missing-border: #c3c2b7;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--surface-2);
+    color: var(--text-primary);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --surface-1: #1a1a19;
+      --surface-2: #0d0d0d;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #3987e5;
+      --series-1-tint: #182634;
+      --series-1-tint-strong: #1c3552;
+      --series-2: #d95926;
+      --series-2-tint: #2c1e15;
+      --series-2-tint-strong: #402a19;
+      --missing-border: #383835;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-2); color: var(--text-primary); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 19px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { font-size: 13px; color: var(--text-secondary); margin: 0 0 22px; line-height: 1.5; max-width: 76ch; }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-bottom: 18px; font-size: 12.5px; color: var(--text-secondary); }
+  .legend-item { display: flex; align-items: center; gap: 7px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .swatch.missing { background: transparent; border: 1.5px dashed var(--missing-border); }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 940px; font-size: 12.5px; }
+  thead th {
+    position: sticky; top: 0; background: var(--surface-1);
+    text-align: center; font-weight: 600; color: var(--text-secondary);
+    padding: 12px 6px 10px; border-bottom: 1px solid var(--grid);
+    white-space: nowrap;
+  }
+  thead th.corner { text-align: left; padding-left: 16px; color: var(--text-muted); font-weight: 500; }
+  thead th.group-label { font-size: 10px; color: var(--text-muted); font-weight: 500; padding: 4px 6px 2px; border-bottom: none; }
+  tbody th {
+    position: sticky; left: 0; background: var(--surface-1);
+    text-align: left; font-weight: 600; padding: 9px 14px; border-right: 1px solid var(--grid);
+    white-space: nowrap;
+  }
+  tbody th .chip-tag { display: block; font-weight: 500; font-size: 10.5px; color: var(--text-muted); font-family: ui-monospace, "SF Mono", Menlo, monospace; margin-top: 1px; }
+  tbody th .sex-tag { display: block; font-weight: 400; font-size: 10px; color: var(--text-muted); }
+  tbody tr { border-bottom: 1px solid var(--grid); }
+  tbody tr:last-child { border-bottom: none; }
+  td.cell { text-align: center; padding: 6px; vertical-align: middle; }
+  .entry {
+    border-radius: 7px; padding: 6px 5px; min-height: 40px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    cursor: default; position: relative;
+  }
+  .entry .folder { font-weight: 600; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; color: var(--text-primary); line-height: 1.2; }
+  .entry .count { font-size: 10px; color: var(--text-muted); }
+  .entry.g1 { background: var(--series-1-tint); }
+  .entry.g2 { background: var(--series-2-tint); }
+  .entry:hover.g1 { background: var(--series-1-tint-strong); }
+  .entry:hover.g2 { background: var(--series-2-tint-strong); }
+  .entry.missing { background: transparent; border: 1.5px dashed var(--missing-border); }
+  .entry.missing .folder { color: var(--text-muted); font-weight: 500; font-size: 10px; font-family: system-ui, sans-serif; }
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 50;
+    background: var(--text-primary); color: var(--surface-1);
+    font-size: 11.5px; line-height: 1.5; padding: 8px 10px; border-radius: 7px;
+    max-width: 420px; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+    opacity: 0; transform: translateY(2px); transition: opacity .1s ease, transform .1s ease;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .tooltip.show { opacity: 1; transform: translateY(0); }
+  .tooltip .path-root { color: var(--text-secondary); opacity: .7; }
+  .note { margin-top: 16px; font-size: 12px; color: var(--text-muted); line-height: 1.6; max-width: 76ch; }
+  .note + .note { margin-top: 8px; }
+
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px}
+.nav a{font-size:12.5px;padding:6px 12px;border:1px solid var(--grid);border-radius:999px;color:var(--text-secondary);text-decoration:none;background:var(--surface-1)}
+.nav a:hover{border-color:var(--text-muted)}
+section.ds{margin-bottom:56px;scroll-margin-top:16px}
+section.ds h2.dt{font-size:17px;font-weight:650;margin:0 0 4px;letter-spacing:-0.01em}
+.root{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--text-muted);margin:0 0 14px}
+.entry.missing .folder{white-space:nowrap}
+.entry .wells{font-size:9.5px;color:var(--text-muted)}
+</style></head>
+<body><div class="wrap">
+<h1>16p11.2 uglia open-loop — data availability, all runs</h1>
+<p class="sub">One table per run (cell line / chip × date). Hover a cell for the full path on <code>caat:</code>. Blue = time-course recording; orange = open-loop session; dashed = no data present.</p>
+<div class="legend">
+ <div class="legend-item"><span class="swatch" style="background:var(--series-1)"></span>Time-course (data.raw.h5)</div>
+ <div class="legend-item"><span class="swatch" style="background:var(--series-2)"></span>Open-loop session (*.raw.h5)</div>
+ <div class="legend-item"><span class="swatch missing"></span>No data present</div>
+</div>
+<nav class="nav"><a href="#oct">Oct 2025</a><a href="#dec">Dec 2025</a><a href="#mar">Mar 2026</a><a href="#order">Recording order</a></nav>
+<div id="out"></div>
+<section id="order" class="ds"><h2 style="font-size:15px; font-weight:650; margin:36px 0 4px; letter-spacing:-0.01em;">Open-loop session recording order (single-well files)</h2>
+  <p class="sub">Example: cell line <strong>0753</strong> (M08914), session <strong>251007_Session_1_DA</strong><br>
+  Path: <code style="font-size:11.5px; color:var(--text-secondary);">caat:16p11.2_uglia_open_loop_Oct_2025/Week_1/251007_Session_1_DA/0753/</code><br>
+  Each file contains a single well. 12 files = 6 wells &times; 2 stimulus types (mgs, henon).
+  Well IDs verified via <code>h5ls &lt;file&gt;/wells</code>. ~5 min between recordings.</p>
+
+  <div class="card" style="max-width:780px;">
+    <div class="scroll">
+      <table style="min-width:auto;">
+        <thead>
+          <tr>
+            <th style="text-align:center; padding:10px 12px;">#</th>
+            <th style="text-align:center; padding:10px 12px;">Time</th>
+            <th style="text-align:left; padding:10px 12px;">Filename</th>
+            <th style="text-align:center; padding:10px 12px;">Well ID (h5)</th>
+            <th style="text-align:left; padding:10px 12px;">Condition</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="cell">1</td><td class="cell">11:32</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1132_RC_mgs_control_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well000</td><td style="padding:6px 12px;">mgs control</td></tr>
+          <tr><td class="cell">2</td><td class="cell">11:37</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1137_RC_henon_control_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well000</td><td style="padding:6px 12px;">henon control</td></tr>
+          <tr><td class="cell">3</td><td class="cell">11:43</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1143_RC_mgs_train_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well001</td><td style="padding:6px 12px;">mgs train</td></tr>
+          <tr><td class="cell">4</td><td class="cell">11:48</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1148_RC_mgs_train_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well002</td><td style="padding:6px 12px;">mgs train</td></tr>
+          <tr><td class="cell">5</td><td class="cell">11:53</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1153_RC_mgs_train_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well003</td><td style="padding:6px 12px;">mgs train</td></tr>
+          <tr><td class="cell">6</td><td class="cell">11:58</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1158_RC_mgs_train_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well004</td><td style="padding:6px 12px;">mgs train</td></tr>
+          <tr><td class="cell">7</td><td class="cell">12:04</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1204_RC_mgs_train_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well005</td><td style="padding:6px 12px;">mgs train</td></tr>
+          <tr><td class="cell">8</td><td class="cell">12:09</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1209_RC_henon_train_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well001</td><td style="padding:6px 12px;">henon train</td></tr>
+          <tr><td class="cell">9</td><td class="cell">12:14</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1214_RC_henon_train_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well002</td><td style="padding:6px 12px;">henon train</td></tr>
+          <tr><td class="cell">10</td><td class="cell">12:19</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1219_RC_henon_train_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well003</td><td style="padding:6px 12px;">henon train</td></tr>
+          <tr><td class="cell">11</td><td class="cell">12:24</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1224_RC_henon_train_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well004</td><td style="padding:6px 12px;">henon train</td></tr>
+          <tr><td class="cell">12</td><td class="cell">12:29</td><td style="padding:6px 12px; font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">20251007_1229_RC_henon_train_1_2.raw.h5</td><td class="cell" style="font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:11px;">well005</td><td style="padding:6px 12px;">henon train</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p class="note">well000 = control well (receives both mgs and henon stimuli). wells 001–005 = train wells (each receives mgs first, then henon). Stimulus-type blocked: all mgs runs recorded first, then all henon runs in the same well order.</p></section>
+</div>
+<div class="tooltip" id="tooltip"></div>
+<script>
+const DS = [{"id": "oct", "title": "October 2025", "root": "caat:16p11.2_uglia_open_loop_Oct_2025", "aPrefix": "Misc_For_Dow/Run_10/", "dates": [{"key": "2025-09-29", "label": "Sep 29", "group": "patternA", "dateFolder": "250929"}, {"key": "2025-10-06", "label": "Oct 06", "group": "patternA", "dateFolder": "251006"}, {"key": "2025-10-07|251007_Session_1_DA", "label": "Oct 07", "group": "patternB"}, {"key": "2025-10-08|251008_Session_2_DA", "label": "Oct 08", "group": "patternB"}, {"key": "2025-10-09|251009_Test_DA", "label": "Oct 09", "group": "patternB"}, {"key": "2025-10-13", "label": "Oct 13", "group": "patternA", "dateFolder": "251013"}, {"key": "2025-10-14|251014_Session_1_DA", "label": "Oct 14 (S1)", "group": "patternB"}, {"key": "2025-10-14|251014_Session_2_DA", "label": "Oct 14 (S2)", "group": "patternB"}, {"key": "2025-10-16|251016_Test_1_DA", "label": "Oct 16", "group": "patternB"}], "sess": {"2025-10-07|251007_Session_1_DA": {"folder": "251007_Session_1_DA", "parent": "Week_1"}, "2025-10-08|251008_Session_2_DA": {"folder": "251008_Session_2_DA", "parent": "Week_1"}, "2025-10-09|251009_Test_DA": {"folder": "251009_Test_DA", "parent": "Week_1"}, "2025-10-14|251014_Session_1_DA": {"folder": "251014_Session_1_DA", "parent": "Week_2"}, "2025-10-14|251014_Session_2_DA": {"folder": "251014_Session_2_DA", "parent": "Week_2"}, "2025-10-16|251016_Test_1_DA": {"folder": "251016_Test_1_DA", "parent": "Week_2"}}, "lines": [{"line": "0753", "chip": "M08914", "sex": "Female"}, {"line": "1442", "chip": "M08449", "sex": "Female"}, {"line": "1481", "chip": "M08895", "sex": "Female"}, {"line": "2295", "chip": "M08903", "sex": "Male"}, {"line": "2298", "chip": "M08913", "sex": "Male"}, {"line": "525", "chip": "M08428", "sex": "Male"}, {"line": "540", "chip": "M08438", "sex": "Female"}, {"line": "799", "chip": "M08908", "sex": "Female"}, {"line": "N8", "chip": "M08899", "sex": "Male"}], "wells": {"M08913": {"2025-09-29": "000070", "2025-10-06": "000116", "2025-10-13": "000135"}, "M08895": {"2025-09-29": "000080", "2025-10-06": "000096", "2025-10-13": "000160"}, "M08899": {"2025-09-29": "000072", "2025-10-06": "000104", "2025-10-13": "000148"}, "M08449": {"2025-09-29": "000078", "2025-10-06": "000112", "2025-10-13": "000139"}, "M08428": {"2025-09-29": "000076", "2025-10-06": "000108", "2025-10-13": "000124"}, "M08908": {"2025-09-29": "000084", "2025-10-06": "000088", "2025-10-13": "000156"}, "M08438": {"2025-09-29": "000082", "2025-10-06": "000100", "2025-10-13": "000152"}, "M08914": {"2025-09-29": "000086", "2025-10-06": "000092", "2025-10-13": "000144"}, "M08903": {"2025-09-29": "000074", "2025-10-06": "000120", "2025-10-13": "000131"}}, "B": {"799": {"2025-10-07|251007_Session_1_DA": {"session": "251007_Session_1_DA", "week": "Week_1", "file_count": 12}, "2025-10-08|251008_Session_2_DA": {"session": "251008_Session_2_DA", "week": "Week_1", "file_count": 12}, "2025-10-09|251009_Test_DA": {"session": "251009_Test_DA", "week": "Week_1", "file_count": 12}, "2025-10-14|251014_Session_1_DA": {"session": "251014_Session_1_DA", "week": "Week_2", "file_count": 12}, "2025-10-14|251014_Session_2_DA": {"session": "251014_Session_2_DA", "week": "Week_2", "file_count": 12}, "2025-10-16|251016_Test_1_DA": {"session": "251016_Test_1_DA", "week": "Week_2", "file_count": 12}}, "2295": {"2025-10-07|251007_Session_1_DA": {"session": "251007_Session_1_DA", "week": "Week_1", "file_count": 12}, "2025-10-08|251008_Session_2_DA": {"session": "251008_Session_2_DA", "week": "Week_1", "file_count": 12}, "2025-10-09|251009_Test_DA": {"session": "251009_Test_DA", "week": "Week_1", "file_count": 12}, "2025-10-14|251014_Session_1_DA": {"session": "251014_Session_1_DA", "week": "Week_2", "file_count": 12}, "2025-10-14|251014_Session_2_DA": {"session": "251014_Session_2_DA", "week": "Week_2", "file_count": 12}, "2025-10-16|251016_Test_1_DA": {"session": "251016_Test_1_DA", "week": "Week_2", "file_count": 12}}, "0753": {"2025-10-07|251007_Session_1_DA": {"session": "251007_Session_1_DA", "week": "Week_1", "file_count": 12}, "2025-10-08|251008_Session_2_DA": {"session": "251008_Session_2_DA", "week": "Week_1", "file_count": 12}, "2025-10-09|251009_Test_DA": {"session": "251009_Test_DA", "week": "Week_1", "file_count": 12}, "2025-10-14|251014_Session_1_DA": {"session": "251014_Session_1_DA", "week": "Week_2", "file_count": 12}, "2025-10-14|251014_Session_2_DA": {"session": "251014_Session_2_DA", "week": "Week_2", "file_count": 12}, "2025-10-16|251016_Test_1_DA": {"session": "251016_Test_1_DA", "week": "Week_2", "file_count": 12}}, "2298": {"2025-10-07|251007_Session_1_DA": {"session": "251007_Session_1_DA", "week": "Week_1", "file_count": 12}, "2025-10-08|251008_Session_2_DA": {"session": "251008_Session_2_DA", "week": "Week_1", "file_count": 12}, "2025-10-09|251009_Test_DA": {"session": "251009_Test_DA", "week": "Week_1", "file_count": 12}, "2025-10-14|251014_Session_1_DA": {"session": "251014_Session_1_DA", "week": "Week_2", "file_count": 12}, "2025-10-14|251014_Session_2_DA": {"session": "251014_Session_2_DA", "week": "Week_2", "file_count": 12}, "2025-10-16|251016_Test_1_DA": {"session": "251016_Test_1_DA", "week": "Week_2", "file_count": 12}}, "1481": {"2025-10-07|251007_Session_1_DA": {"session": "251007_Session_1_DA", "week": "Week_1", "file_count": 12}, "2025-10-08|251008_Session_2_DA": {"session": "251008_Session_2_DA", "week": "Week_1", "file_count": 12}, "2025-10-09|251009_Test_DA": {"session": "251009_Test_DA", "week": "Week_1", "file_count": 12}, "2025-10-14|251014_Session_1_DA": {"session": "251014_Session_1_DA", "week": "Week_2", "file_count": 12}, "2025-10-14|251014_Session_2_DA": {"session": "251014_Session_2_DA", "week": "Week_2", "file_count": 12}, "2025-10-16|251016_Test_1_DA": {"session": "251016_Test_1_DA", "week": "Week_2", "file_count": 12}}, "525": {"2025-10-07|251007_Session_1_DA": {"session": "251007_Session_1_DA", "week": "Week_1", "file_count": 12}, "2025-10-08|251008_Session_2_DA": {"session": "251008_Session_2_DA", "week": "Week_1", "file_count": 12}, "2025-10-09|251009_Test_DA": {"session": "251009_Test_DA", "week": "Week_1", "file_count": 12}, "2025-10-14|251014_Session_1_DA": {"session": "251014_Session_1_DA", "week": "Week_2", "file_count": 12}, "2025-10-14|251014_Session_2_DA": {"session": "251014_Session_2_DA", "week": "Week_2", "file_count": 12}, "2025-10-16|251016_Test_1_DA": {"session": "251016_Test_1_DA", "week": "Week_2", "file_count": 12}}, "N8": {"2025-10-07|251007_Session_1_DA": {"session": "251007_Session_1_DA", "week": "Week_1", "file_count": 12}, "2025-10-08|251008_Session_2_DA": {"session": "251008_Session_2_DA", "week": "Week_1", "file_count": 12}, "2025-10-09|251009_Test_DA": {"session": "251009_Test_DA", "week": "Week_1", "file_count": 12}, "2025-10-14|251014_Session_1_DA": {"session": "251014_Session_1_DA", "week": "Week_2", "file_count": 12}, "2025-10-16|251016_Test_1_DA": {"session": "251016_Test_1_DA", "week": "Week_2", "file_count": 12}}, "540": {"2025-10-07|251007_Session_1_DA": {"session": "251007_Session_1_DA", "week": "Week_1", "file_count": 12}, "2025-10-08|251008_Session_2_DA": {"session": "251008_Session_2_DA", "week": "Week_1", "file_count": 12}, "2025-10-09|251009_Test_DA": {"session": "251009_Test_DA", "week": "Week_1", "file_count": 12}, "2025-10-14|251014_Session_1_DA": {"session": "251014_Session_1_DA", "week": "Week_2", "file_count": 12}, "2025-10-14|251014_Session_2_DA": {"session": "251014_Session_2_DA", "week": "Week_2", "file_count": 12}, "2025-10-16|251016_Test_1_DA": {"session": "251016_Test_1_DA", "week": "Week_2", "file_count": 12}}, "1442": {"2025-10-07|251007_Session_1_DA": {"session": "251007_Session_1_DA", "week": "Week_1", "file_count": 12}, "2025-10-08|251008_Session_2_DA": {"session": "251008_Session_2_DA", "week": "Week_1", "file_count": 12}, "2025-10-09|251009_Test_DA": {"session": "251009_Test_DA", "week": "Week_1", "file_count": 12}, "2025-10-14|251014_Session_1_DA": {"session": "251014_Session_1_DA", "week": "Week_2", "file_count": 12}, "2025-10-14|251014_Session_2_DA": {"session": "251014_Session_2_DA", "week": "Week_2", "file_count": 12}, "2025-10-16|251016_Test_1_DA": {"session": "251016_Test_1_DA", "week": "Week_2", "file_count": 12}}}, "aMissing": "missing", "bMissing": "not recorded", "notes": ["Time-course from Misc_For_Dow/Run_10 (251006_didnt_upload, 251017, 251020 excluded). Plate map: Plate_ID_2025_Oct.png.", "<b>Oct 14 (S2) date caveat:</b> the column is dated from its folder name (251014_Session_2_DA), but every file inside is named <code>20251015_*</code>. Not yet resolved with the data owner."]}, {"id": "dec", "title": "December 2025", "root": "16p11.2_uglia_open_loop_Dec_2025", "aPrefix": "", "dates": [{"key": "2025-12-02", "label": "Dec 2", "group": "patternA", "dateFolder": "251202"}, {"key": "2025-12-08", "label": "Dec 8", "group": "patternA", "dateFolder": "251208"}, {"key": "2025-12-09", "label": "Dec 9", "group": "patternB"}, {"key": "2025-12-10", "label": "Dec 10", "group": "patternB"}, {"key": "2025-12-11", "label": "Dec 11", "group": "patternB"}, {"key": "2025-12-15", "label": "Dec 15", "group": "patternA", "dateFolder": "251215"}, {"key": "2025-12-16", "label": "Dec 16", "group": "patternB"}, {"key": "2025-12-17", "label": "Dec 17", "group": "patternB"}, {"key": "2025-12-18", "label": "Dec 18", "group": "patternB"}], "sess": {"2025-12-09": {"folder": "Session_1_12_09_2025", "parent": "Week_1"}, "2025-12-10": {"folder": "Session_2_12_10_2025", "parent": "Week_1"}, "2025-12-11": {"folder": "Session_3_Test_12_11_2025", "parent": "Week_1"}, "2025-12-16": {"folder": "Session_1_12_16_2025", "parent": "Week_2"}, "2025-12-17": {"folder": "Session_2_12_17_2025", "parent": "Week_2"}, "2025-12-18": {"folder": "Test_1_12_18_2025", "parent": "Week_2"}}, "lines": [{"line": "0753", "chip": "M08901"}, {"line": "1442", "chip": "M08449"}, {"line": "1481", "chip": "M08461"}, {"line": "2298", "chip": "M08916"}, {"line": "525", "chip": "M08899"}, {"line": "540", "chip": "M08438"}, {"line": "799", "chip": "M08428"}, {"line": "N8", "chip": "M08895"}], "wells": {"M08428": {"2025-12-02": "000242", "2025-12-08": "000280"}, "M08438": {"2025-12-02": "000238"}, "M08449": {"2025-12-02": "000236"}, "M08461": {"2025-12-02": "000227", "2025-12-15": "000290"}, "M08895": {"2025-12-02": "000240", "2025-12-15": "000320"}, "M08899": {"2025-12-02": "000231", "2025-12-15": "000285"}, "M08901": {"2025-12-02": "000229", "2025-12-15": "000295"}, "M08916": {"2025-12-15": "000300"}}, "B": null, "aMissing": "no data.raw.h5", "bMissing": "not recorded", "aMissingTip": "Network folder exists, but data.raw.h5 was never written (only Maxwell's internal analysis h5s are present)", "notes": ["Plate map confirmed by the data owner (Dec 2025 sheet). Dashed cells on Dec 2 / 8 / 15 are acquisition-time gaps: Maxwell registered the recording but never wrote the raw file (11 of 24 chip\u00d7date longitudinal recordings). Open-loop dates are complete for all 8 cell lines.", "A <code>test5/</code> folder in the processed output mirrors the open-loop tree but holds only a partial rerun and is omitted."]}, {"id": "mar", "title": "March 2026", "root": "caat:16p11.2_uglia_open_loop_March_2026", "aPrefix": "TimeCourseData/", "dates": [{"key": "2026-03-09", "label": "Mar 09", "group": "patternA", "dateFolder": "260309"}, {"key": "2026-03-16", "label": "Mar 16", "group": "patternA", "dateFolder": "260316"}, {"key": "2026-03-17", "label": "Mar 17", "group": "patternB"}, {"key": "2026-03-18", "label": "Mar 18", "group": "patternB"}, {"key": "2026-03-19", "label": "Mar 19", "group": "patternB"}, {"key": "2026-03-23", "label": "Mar 23", "group": "patternA", "dateFolder": "260323"}, {"key": "2026-03-24", "label": "Mar 24", "group": "patternB"}, {"key": "2026-03-25", "label": "Mar 25", "group": "patternB"}, {"key": "2026-03-26", "label": "Mar 26", "group": "patternB"}], "sess": {"2026-03-17": {"folder": "Session_1_March_17_2026", "parent": "Week 1"}, "2026-03-18": {"folder": "Session_2_March_18_2026", "parent": "Week 1"}, "2026-03-19": {"folder": "Session_3_March_19_2026", "parent": "Week 1"}, "2026-03-24": {"folder": "Session_1_March_24_2026", "parent": "Week 2"}, "2026-03-25": {"folder": "Session_2_March_25_2026", "parent": "Week 2"}, "2026-03-26": {"folder": "Test_1_March_26_2026", "parent": "Week 2"}}, "lines": [{"line": "0753", "chip": "M08899", "sex": "Female"}, {"line": "1442", "chip": "M08895", "sex": "Female"}, {"line": "1481", "chip": "M08916", "sex": "Female"}, {"line": "2295", "chip": "M08901", "sex": "Female"}, {"line": "2298", "chip": "M08461", "sex": "Male"}, {"line": "525", "chip": "M08438", "sex": "Male"}, {"line": "540", "chip": "M08428", "sex": "Female"}, {"line": "799", "chip": "M07915", "sex": "Female"}, {"line": "N8", "chip": "M08449", "sex": "Male"}], "wells": {"M08428": {"2026-03-09": "000330", "2026-03-16": "000375", "2026-03-23": "000400"}, "M08901": {"2026-03-09": "000325", "2026-03-16": "000365", "2026-03-23": "000411"}, "M08449": {"2026-03-09": "000334", "2026-03-16": "000380", "2026-03-23": "000390"}, "M07915": {"2026-03-09": "000336", "2026-03-16": "000360", "2026-03-23": "000431"}, "M08895": {"2026-03-09": "000340", "2026-03-16": "000350", "2026-03-23": "000421"}, "M08438": {"2026-03-09": "000328", "2026-03-16": "000370", "2026-03-23": "000395"}, "M08899": {"2026-03-09": "000338", "2026-03-16": "000355", "2026-03-23": "000426"}, "M08461": {"2026-03-09": "000332", "2026-03-16": "000385", "2026-03-23": "000416"}, "M08916": {"2026-03-09": "000342", "2026-03-16": "000344", "2026-03-23": "000405"}}, "B": {"N8": {"2026-03-17": {"session": "Session_1_March_17_2026", "week": "Week 1", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-18": {"session": "Session_2_March_18_2026", "week": "Week 1", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-19": {"session": "Session_3_March_19_2026", "week": "Week 1", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-24": {"session": "Session_1_March_24_2026", "week": "Week 2", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-25": {"session": "Session_2_March_25_2026", "week": "Week 2", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-26": {"session": "Test_1_March_26_2026", "week": "Week 2", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}}, "540": {"2026-03-17": {"session": "Session_1_March_17_2026", "week": "Week 1", "file_count": 10, "wells": [0, 1, 3, 4, 5], "missing_wells": [2]}, "2026-03-18": {"session": "Session_2_March_18_2026", "week": "Week 1", "file_count": 10, "wells": [0, 1, 3, 4, 5], "missing_wells": [2]}, "2026-03-19": {"session": "Session_3_March_19_2026", "week": "Week 1", "file_count": 10, "wells": [0, 1, 3, 4, 5], "missing_wells": [2]}, "2026-03-24": {"session": "Session_1_March_24_2026", "week": "Week 2", "file_count": 10, "wells": [0, 1, 3, 4, 5], "missing_wells": [2]}, "2026-03-25": {"session": "Session_2_March_25_2026", "week": "Week 2", "file_count": 10, "wells": [0, 1, 3, 4, 5], "missing_wells": [2]}, "2026-03-26": {"session": "Test_1_March_26_2026", "week": "Week 2", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}}, "0753": {"2026-03-17": {"session": "Session_1_March_17_2026", "week": "Week 1", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-18": {"session": "Session_2_March_18_2026", "week": "Week 1", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-19": {"session": "Session_3_March_19_2026", "week": "Week 1", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-24": {"session": "Session_1_March_24_2026", "week": "Week 2", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-25": {"session": "Session_2_March_25_2026", "week": "Week 2", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-26": {"session": "Test_1_March_26_2026", "week": "Week 2", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}}, "1442": {"2026-03-17": {"session": "Session_1_March_17_2026", "week": "Week 1", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}, "2026-03-18": {"session": "Session_2_March_18_2026", "week": "Week 1", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}, "2026-03-19": {"session": "Session_3_March_19_2026", "week": "Week 1", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}, "2026-03-24": {"session": "Session_1_March_24_2026", "week": "Week 2", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}, "2026-03-25": {"session": "Session_2_March_25_2026", "week": "Week 2", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}, "2026-03-26": {"session": "Test_1_March_26_2026", "week": "Week 2", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}}, "1481": {"2026-03-17": {"session": "Session_1_March_17_2026", "week": "Week 1", "file_count": 6, "wells": [0, 3, 5], "missing_wells": [1, 2, 4]}, "2026-03-18": {"session": "Session_2_March_18_2026", "week": "Week 1", "file_count": 6, "wells": [0, 3, 5], "missing_wells": [1, 2, 4]}, "2026-03-19": {"session": "Session_3_March_19_2026", "week": "Week 1", "file_count": 6, "wells": [0, 3, 5], "missing_wells": [1, 2, 4]}, "2026-03-24": {"session": "Session_1_March_24_2026", "week": "Week 2", "file_count": 6, "wells": [0, 3, 5], "missing_wells": [1, 2, 4]}, "2026-03-25": {"session": "Session_2_March_25_2026", "week": "Week 2", "file_count": 6, "wells": [0, 3, 5], "missing_wells": [1, 2, 4]}, "2026-03-26": {"session": "Test_1_March_26_2026", "week": "Week 2", "file_count": 6, "wells": [0, 3, 5], "missing_wells": [1, 2, 4]}}, "525": {"2026-03-17": {"session": "Session_1_March_17_2026", "week": "Week 1", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-18": {"session": "Session_2_March_18_2026", "week": "Week 1", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-19": {"session": "Session_3_March_19_2026", "week": "Week 1", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-24": {"session": "Session_1_March_24_2026", "week": "Week 2", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-25": {"session": "Session_2_March_25_2026", "week": "Week 2", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}, "2026-03-26": {"session": "Test_1_March_26_2026", "week": "Week 2", "file_count": 12, "wells": [0, 1, 2, 3, 4, 5]}}, "2295": {"2026-03-17": {"session": "Session_1_March_17_2026", "week": "Week 1", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}, "2026-03-18": {"session": "Session_2_March_18_2026", "week": "Week 1", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}, "2026-03-19": {"session": "Session_3_March_19_2026", "week": "Week 1", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}, "2026-03-24": {"session": "Session_1_March_24_2026", "week": "Week 2", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}, "2026-03-25": {"session": "Session_2_March_25_2026", "week": "Week 2", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}, "2026-03-26": {"session": "Test_1_March_26_2026", "week": "Week 2", "file_count": 10, "wells": [0, 1, 2, 3, 4], "missing_wells": [5]}}}, "aMissing": "missing", "bMissing": "not recorded", "notes": ["Cell lines 799 (M07915) and 2298 (M08461) are present in time-course recordings but absent from open-loop sessions. Plate map: Plate_ID_2026_march.png."]}];
+const tip=document.getElementById("tooltip");
+function showTip(e,html){tip.innerHTML=html;tip.classList.add("show");tip.style.left=Math.min(e.clientX+14,innerWidth-440)+"px";tip.style.top=(e.clientY+16)+"px"}
+function hideTip(){tip.classList.remove("show")}
+function esc(s){return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
+function entry(cls,folder,count,sub,tipHtml){
+  const d=document.createElement("div");d.className="entry "+cls;
+  d.innerHTML=`<span class="folder">${esc(folder)}</span>`+(count?`<span class="count">${count} files</span>`:"")+(sub?`<span class="wells">${esc(sub)}</span>`:"");
+  if(tipHtml){d.addEventListener("mousemove",e=>showTip(e,tipHtml));d.addEventListener("mouseleave",hideTip)}
+  return d;
+}
+function cell(c){const td=document.createElement("td");td.className="cell";td.appendChild(c);return td}
+function build(ds){
+  const sec=document.createElement("section");sec.className="ds";sec.id=ds.id;
+  sec.innerHTML=`<h2 class="dt">${ds.title}</h2><p class="root">caat:${esc(ds.root.replace(/^caat:/,""))}</p>
+   <div class="card"><div class="scroll"><table></table></div></div>`;
+  const table=sec.querySelector("table");
+  const na=ds.dates.filter(d=>d.group==="patternA").length, nb=ds.dates.length-na;
+  const thead=document.createElement("thead");
+  thead.innerHTML=`<tr><th class="corner" rowspan="2">Cell line</th>${na?`<th class="group-label" colspan="${na}">Time-course</th>`:""}${nb?`<th class="group-label" colspan="${nb}">Open-loop sessions</th>`:""}</tr>`+
+    `<tr>${ds.dates.map(d=>`<th>${d.label}</th>`).join("")}</tr>`;
+  // interleaved columns: group labels as span over mixed order are misleading -> colour header text instead
+  thead.innerHTML=`<tr><th class="corner">Cell line</th>${ds.dates.map(d=>`<th style="color:var(${d.group==="patternA"?"--series-1":"--series-2"})">${d.label}</th>`).join("")}</tr>`;
+  table.appendChild(thead);
+  const tb=document.createElement("tbody");
+  const root=ds.root.replace(/^caat:/,"");
+  ds.lines.forEach(L=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<th>${L.line}<span class="chip-tag">${L.chip}</span>${L.sex?`<span class="sex-tag">${L.sex}</span>`:""}</th>`;
+    ds.dates.forEach(d=>{
+      if(d.group==="patternA"){
+        const w=ds.wells[L.chip]&&ds.wells[L.chip][d.key];
+        const path=`${root}/${ds.aPrefix}${d.dateFolder}/${L.chip}/Network/${w||"&lt;recording_id&gt;"}/`+(w?"data.raw.h5":"");
+        if(w) tr.appendChild(cell(entry("g1",w,null,null,`<span class="path-root">${path}</span>`)));
+        else tr.appendChild(cell(entry("missing",ds.aMissing,null,null,`<span class="path-root">${path}</span>`+(ds.aMissingTip?`<br>${ds.aMissingTip}`:""))));
+      } else {
+        const s=ds.sess[d.key]||ds.sess[d.key.split("|")[0]];
+        const b=ds.B?(ds.B[L.line]&&ds.B[L.line][d.key]):true;
+        if(b){
+          const path=`${root}/${s.parent}/${s.folder}/${L.line}/`;
+          let sub=null;
+          if(b!==true&&b.wells){sub="w"+b.wells.join(",");if(b.missing_wells&&b.missing_wells.length)sub+=" (miss:"+b.missing_wells.join(",")+")"}
+          tr.appendChild(cell(entry("g2",s.folder.split("_").slice(0,2).join("_"),b===true?null:b.file_count,sub,`<span class="path-root">${path}</span>`)));
+        } else tr.appendChild(cell(entry("missing",ds.bMissing)));
+      }
+    });
+    tb.appendChild(tr);
+  });
+  table.appendChild(tb);
+  ds.notes.forEach(n=>{const p=document.createElement("p");p.className="note";p.innerHTML=n;sec.appendChild(p)});
+  return sec;
+}
+const out=document.getElementById("out");DS.forEach(d=>out.appendChild(build(d)));
+</script></body></html>
